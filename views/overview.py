@@ -3,8 +3,9 @@
 import pandas as pd
 import streamlit as st
 
+from core.evaluator import METRIC_INFO
 from core.model_factory import CLASSIFICATION, CLUSTERING, REGRESSION, count_by_problem_type, get_algorithm
-from utils.helpers import format_duration, format_timestamp, get_experiment_manager
+from utils.helpers import format_duration, format_timestamp, get_experiment_manager, text_card
 
 PROBLEM_LABELS = {CLASSIFICATION: "Classification", REGRESSION: "Regression", CLUSTERING: "Clustering"}
 
@@ -15,6 +16,10 @@ MODULES = [
     ("views/learning_center.py", "Learning Center", "Plain-English explanations and the maths behind each model."),
     ("views/experiment_history.py", "Experiment History", "Review, compare, export and delete saved experiments."),
 ]
+
+
+def metric_label(key: str) -> str:
+    return METRIC_INFO[key].label if key in METRIC_INFO else key
 
 
 def algorithm_label(key: str) -> str:
@@ -57,8 +62,9 @@ col2.metric(
     sum(counts.values()),
     help=" / ".join(f"{PROBLEM_LABELS[k]}: {v}" for k, v in counts.items()),
 )
-col3.metric("Current dataset", dataset_meta["name"] if dataset_meta else "None")
-col4.metric("Last trained model", last_trained["algorithm"] if last_trained else "None yet")
+text_card(col3, "Current dataset", dataset_meta["name"] if dataset_meta else "None")
+text_card(col4, "Last trained model",
+          f"{last_trained['algorithm']} ({last_trained['metric']})" if last_trained else "None yet")
 
 if dataset_meta:
     st.caption(
@@ -88,7 +94,7 @@ else:
             direction = "higher is better" if record.higher_is_better else "lower is better"
             st.markdown(algorithm_label(record.algorithm))
             st.caption(
-                f"{record.primary_metric} = {record.primary_metric_value:.4f} ({direction})  \n"
+                f"{metric_label(record.primary_metric)} = {record.primary_metric_value:.4f} ({direction})  \n"
                 f"Dataset: {record.dataset_name} | Experiment: {record.name}"
             )
 
@@ -109,7 +115,7 @@ else:
                 "Type": PROBLEM_LABELS.get(r.problem_type, r.problem_type),
                 "Algorithm": algorithm_label(r.algorithm),
                 "Dataset": r.dataset_name,
-                "Primary metric": f"{r.primary_metric} = {r.primary_metric_value:.4f}",
+                "Primary metric": f"{metric_label(r.primary_metric)} = {r.primary_metric_value:.4f}",
                 "Training time": format_duration(r.training_duration),
             }
             for r in recent

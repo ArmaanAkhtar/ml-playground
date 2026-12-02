@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import os
 from datetime import datetime
 from pathlib import Path
@@ -68,6 +69,11 @@ def apply_base_styles() -> None:
         }
         div[data-testid="stMetricLabel"] p { color: #52607A; font-size: 0.85rem; }
         div[data-testid="stMetricValue"] { font-size: 1.6rem; font-weight: 600; }
+        .mlp-card { background: #FFFFFF; border: 1px solid #E3E8EF; border-radius: 8px;
+                    padding: 0.9rem 1rem; height: 100%; }
+        .mlp-card-label { color: #52607A; font-size: 0.85rem; margin-bottom: 0.35rem; }
+        .mlp-card-value { color: #0F1B2D; font-size: 1.15rem; font-weight: 600; line-height: 1.3;
+                          overflow-wrap: anywhere; }
         a[data-testid="stPageLink-NavLink"] p { color: #2563EB; font-weight: 600; }
         .mlp-subtitle { color: #52607A; font-size: 1.05rem; margin-top: -0.6rem; }
         .mlp-muted { color: #6B7891; font-size: 0.9rem; }
@@ -93,3 +99,12 @@ def render_issues(issues) -> None:
             show(messages[0])
         elif messages:
             show("\n".join(f"- {m}" for m in messages))
+
+
+def text_card(container, label: str, value: str) -> None:
+    """A card like st.metric, but for names: the value wraps instead of being cut off."""
+    container.markdown(
+        f'<div class="mlp-card"><div class="mlp-card-label">{html.escape(label)}</div>'
+        f'<div class="mlp-card-value">{html.escape(value)}</div></div>',
+        unsafe_allow_html=True,
+    )

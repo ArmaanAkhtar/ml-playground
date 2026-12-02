@@ -25,13 +25,22 @@ def run_app():
     return at
 
 
+def card_text(at, label):
+    """Value shown in a text_card with the given label."""
+    import re
+    for block in at.markdown:
+        if f'mlp-card-label">{label}<' in block.value:
+            return re.search(r'mlp-card-value">(.*?)</div>', block.value).group(1)
+    raise AssertionError(f"No card labelled {label}")
+
+
 def test_overview_empty_state():
     at = run_app()
     assert at.title[0].value == "Welcome to ML Playground"
     metrics = {m.label: m.value for m in at.metric}
     assert metrics["Saved experiments"] == "0"
     assert metrics["Algorithms in library"] == "14"
-    assert metrics["Current dataset"] == "None"
+    assert card_text(at, "Current dataset") == "None"
     assert not at.error
 
 
@@ -71,5 +80,63 @@ def test_dataset_studio_generate_flow_updates_overview():
     assert any("Generated 300 rows" in s.value for s in at.success)
 
     at.switch_page("views/overview.py").run()
+    assert card_text(at, "Current dataset") == meta["name"]
+
+
+def _load_generated_dataset(at, shape_label=None):
+    at.switch_page("views/dataset_studio.py").run()
+    if shape_label:
+        at.selectbox[0].select(shape_label).run()
+    next(b for b in at.button if b.label == "Generate dataset").click().run()
+    assert not at.exception, at.exception
+
+
+def test_model_lab_without_dataset_points_to_dataset_studio():
+    at = run_app()
+    at.switch_page("views/model_laboratory.py").run()
+    assert not at.exception
+    assert any("Load a dataset first" in i.value for i in at.info)
+
+
+def test_model_lab_train_and_save_classification(isolated_db):
+    at = run_app()
+    _load_generated_dataset(at)
+    at.switch_page("views/model_laboratory.py").run()
+    assert not at.exception, at.exception
+    next(b for b in at.button if b.label == "Train model").click().run()
+    assert not at.exception, at.exception
+    labels = [m.label for m in at.metric]
+    assert "Accuracy (test)" in labels and "F1-score (test)" in labels
+    assert at.session_state["last_trained"]["algorithm"] == "Logistic Regression"
+
+    next(b for b in at.button if b.label == "Save experiment").click().run()
+    assert not at.exception, at.exception
+    assert any("Saved as experiment #1" in s.value for s in at.success)
+    assert ExperimentManager(isolated_db).count() == 1
+
+    at.switch_page("views/overview.py").run()
     metrics = {m.label: m.value for m in at.metric}
-    assert metrics["Current dataset"] == meta["name"]
+    assert metrics["Saved experiments"] == "1"
+    assert card_text(at, "Last trained model").startswith("Logistic Regression (F1-score ")
+
+
+def test_model_lab_every_algorithm_trains_through_the_ui():
+    at = run_app()
+    _load_generated_dataset(at)
+    at.switch_page("views/model_laboratory.py").run()
+    algo_box = at.selectbox[0]
+    for option in algo_box.options:
+        at.selectbox[0].select(option).run()
+        next(b for b in at.button if b.label == "Train model").click().run()
+        assert not at.exception, (option, at.exception)
+        assert not at.error, (option, [e.value for e in at.error])
+
+
+def test_model_lab_regression_flow():
+    at = run_app()
+    _load_generated_dataset(at, shape_label="linear_regression")
+    at.switch_page("views/model_laboratory.py").run()
+    next(b for b in at.button if b.label == "Train model").click().run()
+    assert not at.exception, at.exception
+    labels = [m.label for m in at.metric]
+    assert "R² (test)" in labels and "RMSE (test)" in labels

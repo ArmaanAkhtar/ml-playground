@@ -56,6 +56,12 @@ The goal is simple: by the time you leave, you should understand the **why**, no
     <td align="center"><b>Overview</b>: experiments, best models and recent history</td>
     <td align="center"><b>Dataset Studio</b>: a generated dataset coloured and shaped by class</td>
   </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/model_laboratory.png" alt="Model Laboratory results"/></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Model Laboratory</b>: test-set metrics, an overfitting check and actual vs predicted values</td>
+  </tr>
 </table>
 
 ---
@@ -319,8 +325,8 @@ The test suite checks that:
 |---|---|---|
 | 1 | Project structure, application shell, Overview dashboard, experiment database | Done |
 | 2 | Dataset Studio: generation, CSV upload, validation, dataset charts | Done |
-| 3 | Model Laboratory: classification and regression training and evaluation | Next |
-| 4 | Clustering, model comparison, model visualisations | Planned |
+| 3 | Model Laboratory: classification and regression training and evaluation | Done |
+| 4 | Clustering, model comparison, model visualisations | Next |
 | 5 | Learning Center, experiment history, export | Planned |
 | 6 | Full test coverage, final polish, complete screenshots | Planned |
 
