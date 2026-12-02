@@ -62,6 +62,14 @@ The goal is simple: by the time you leave, you should understand the **why**, no
   <tr>
     <td colspan="2" align="center"><b>Model Laboratory</b>: test-set metrics, an overfitting check and actual vs predicted values</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/decision_boundary.png" alt="SVM decision boundary on the Moons dataset"/></td>
+    <td width="50%"><img src="docs/screenshots/model_comparison.png" alt="Model comparison chart"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Decision boundary</b>: an SVM on Moons, with misclassified test rows marked</td>
+    <td align="center"><b>Model Comparison</b>: cross-validation vs test scores, best model on top</td>
+  </tr>
 </table>
 
 ---
@@ -326,8 +334,8 @@ The test suite checks that:
 | 1 | Project structure, application shell, Overview dashboard, experiment database | Done |
 | 2 | Dataset Studio: generation, CSV upload, validation, dataset charts | Done |
 | 3 | Model Laboratory: classification and regression training and evaluation | Done |
-| 4 | Clustering, model comparison, model visualisations | Next |
-| 5 | Learning Center, experiment history, export | Planned |
+| 4 | Clustering, model comparison, model visualisations | Done |
+| 5 | Learning Center, experiment history, export | Next |
 | 6 | Full test coverage, final polish, complete screenshots | Planned |
 
 ---

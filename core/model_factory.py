@@ -267,18 +267,57 @@ ALGORITHMS: dict[str, AlgorithmSpec] = {
             "kmeans", "K-Means", CLUSTERING,
             "Partitions points into k groups by repeatedly moving cluster centres to their members' mean.",
             KMeans, {"n_clusters": 3, "n_init": 10}, accepts_random_state=True,
+            intuition="Start with k random centres. Assign every point to its nearest centre, move each centre "
+                      "to the average of its points, and repeat until nothing changes. It assumes clusters are "
+                      "round blobs of similar size, and you must choose k yourself.",
+            equation=r"\min_{C_1,\dots,C_k} \sum_{j=1}^{k} \sum_{x \in C_j} \lVert x - \mu_j \rVert^2",
+            params=(
+                ParamSpec("n_clusters", "Number of clusters k", "int", 3,
+                          "How many groups to look for. Try several values and compare silhouette scores.",
+                          min=2, max=10, step=1),
+                ParamSpec("init", "Starting centres", "choice", "k-means++",
+                          "'k-means++' spreads the first centres out, which usually gives better results "
+                          "than purely random starts.", options=("k-means++", "random")),
+            ),
             needs_scaling=True,
         ),
         AlgorithmSpec(
             "dbscan", "DBSCAN", CLUSTERING,
             "Groups densely packed points and labels isolated points as noise.",
             DBSCAN, {"eps": 0.5, "min_samples": 5},
+            intuition="A point with at least m neighbours (the minimum-neighbours setting) within distance eps is "
+                      "a 'core' point. Core "
+                      "points that are close to each other form one cluster, and points that are not near any "
+                      "core point are labelled noise. It finds the number of clusters by itself and handles "
+                      "odd shapes, but one eps value must fit every cluster's density.",
+            equation=r"x \text{ is a core point if } \bigl|\{\, y : \lVert x - y \rVert \le \varepsilon \,\}\bigr| \ge m",
+            params=(
+                ParamSpec("eps", "Neighbourhood radius eps", "float", 0.5,
+                          "How close points must be to count as neighbours (in standardised units). Too small = "
+                          "everything is noise; too large = everything merges into one cluster.",
+                          min=0.05, max=3.0, step=0.05),
+                ParamSpec("min_samples", "Minimum neighbours", "int", 5,
+                          "How many neighbours a point needs to be a core point. Higher = stricter clusters, "
+                          "more noise.", min=2, max=50, step=1),
+            ),
             needs_scaling=True,
         ),
         AlgorithmSpec(
             "agglomerative", "Agglomerative Clustering", CLUSTERING,
             "Starts with every point as its own cluster and repeatedly merges the closest pair.",
             AgglomerativeClustering, {"n_clusters": 3, "linkage": "ward"},
+            intuition="Every point starts as its own cluster. At each step the two closest clusters merge, until "
+                      "only k remain. The linkage rule defines 'closest': 'ward' keeps clusters compact, while "
+                      "'single' follows chains of nearby points and can trace long, thin shapes.",
+            equation=r"\text{Ward: merge the pair } (A, B) \text{ that least increases } "
+                     r"\sum_{j} \sum_{x \in C_j} \lVert x - \mu_j \rVert^2",
+            params=(
+                ParamSpec("n_clusters", "Number of clusters", "int", 3,
+                          "How many groups to stop at.", min=2, max=10, step=1),
+                ParamSpec("linkage", "Linkage rule", "choice", "ward",
+                          "How the distance between two clusters is measured.",
+                          options=("ward", "complete", "average", "single")),
+            ),
             needs_scaling=True,
         ),
     ]

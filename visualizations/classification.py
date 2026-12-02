@@ -114,3 +114,70 @@ def actual_vs_predicted_counts(y_true, y_pred, labels: list[Any]) -> go.Figure:
     _layout(fig, "Actual vs predicted class counts (test set)", height=360)
     fig.update_layout(barmode="group", bargap=0.3, bargroupgap=0.08)
     return fig
+
+
+def _lighten(hex_color: str, amount: float = 0.75) -> str:
+    """Mix a colour with white, for background regions behind the data points."""
+    hex_color = hex_color.lstrip("#")
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (0, 2, 4))
+    mix = lambda c: int(c + (255 - c) * amount)  # noqa: E731
+    return f"#{mix(r):02x}{mix(g):02x}{mix(b):02x}"
+
+
+def decision_boundary_chart(pipeline, x_feature: str, y_feature: str, X_test, y_test, labels: list[Any],
+                            title: str, resolution: int = 200) -> go.Figure:
+    """Predicted class for every point of a grid, with the test rows on top.
+
+    ``pipeline`` must use exactly the two plotted features (see core.model_trainer.boundary_model).
+    Correctly classified test rows keep their class marker; misclassified ones are drawn as crosses.
+    """
+    import pandas as pd
+    from visualizations.dataset import SYMBOLS
+
+    x = X_test[x_feature].to_numpy(dtype=float)
+    y = X_test[y_feature].to_numpy(dtype=float)
+    x_pad, y_pad = (x.max() - x.min()) * 0.08 or 1.0, (y.max() - y.min()) * 0.08 or 1.0
+    xs = np.linspace(x.min() - x_pad, x.max() + x_pad, resolution)
+    ys = np.linspace(y.min() - y_pad, y.max() + y_pad, resolution)
+    grid_x, grid_y = np.meshgrid(xs, ys)
+    grid = pd.DataFrame({x_feature: grid_x.ravel(), y_feature: grid_y.ravel()})
+    predicted = pipeline.predict(grid)
+    index_of = {label: i for i, label in enumerate(labels)}
+    z = np.vectorize(index_of.get)(predicted).reshape(grid_x.shape).astype(float)
+
+    n = len(labels)
+    colorscale = []
+    for i in range(n):
+        color = _lighten(CATEGORICAL[i % len(CATEGORICAL)])
+        colorscale += [[i / n, color], [(i + 1) / n, color]]
+    fig = go.Figure(go.Heatmap(
+        x=xs, y=ys, z=z, zmin=-0.5, zmax=n - 0.5, colorscale=colorscale, showscale=False,
+        hoverinfo="skip", zsmooth=False,
+    ))
+
+    y_true = np.asarray(y_test)
+    y_pred = pipeline.predict(X_test[[x_feature, y_feature]])
+    for i, label in enumerate(labels[: len(CATEGORICAL)]):
+        mask = y_true == label
+        if not mask.any():
+            continue
+        color = CATEGORICAL[i]
+        correct = mask & (y_pred == y_true)
+        wrong = mask & (y_pred != y_true)
+        fig.add_trace(go.Scatter(
+            x=x[correct], y=y[correct], mode="markers", name=f"{label}",
+            marker=dict(size=8, color=color, symbol=SYMBOLS[i], line=dict(width=1, color="#ffffff")),
+            hovertemplate=f"Actual: {label}<br>{x_feature}: %{{x:.3g}}<br>{y_feature}: %{{y:.3g}}<extra></extra>",
+        ))
+        if wrong.any():
+            fig.add_trace(go.Scatter(
+                x=x[wrong], y=y[wrong], mode="markers", name=f"{label} (misclassified)",
+                marker=dict(size=11, color=color, symbol="x", line=dict(width=1.5, color="#191919")),
+                hovertemplate=f"Actual: {label} (misclassified)<br>{x_feature}: %{{x:.3g}}<br>"
+                              f"{y_feature}: %{{y:.3g}}<extra></extra>",
+            ))
+    fig.update_xaxes(title_text=x_feature, range=[xs[0], xs[-1]], showgrid=False)
+    fig.update_yaxes(title_text=y_feature, range=[ys[0], ys[-1]], showgrid=False)
+    _layout(fig, title, height=500)
+    fig.update_layout(legend=dict(title=dict(text="Test rows (actual class)")))
+    return fig

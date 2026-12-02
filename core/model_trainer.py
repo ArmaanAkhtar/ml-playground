@@ -21,10 +21,12 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from core.evaluator import Evaluation, evaluate_classification, evaluate_regression
-from core.model_factory import CLASSIFICATION, REGRESSION, create_estimator, get_algorithm
+from core.evaluator import Evaluation, evaluate_classification, evaluate_clustering, evaluate_regression
+from core.model_factory import CLASSIFICATION, CLUSTERING, REGRESSION, create_estimator, get_algorithm
 
 MIN_TEST_SIZE, MAX_TEST_SIZE = 0.1, 0.5
+# Agglomerative clustering stores all pairwise distances: memory grows with rows².
+MAX_ROWS_AGGLOMERATIVE = 5000
 
 
 @dataclass
@@ -186,3 +188,145 @@ def train_model(
         train_evaluation=train_eval, test_evaluation=test_eval, training_seconds=seconds,
         scores=scores, notes=notes,
     )
+
+
+# ---------------------------------------------------------------------------
+# Clustering
+# ---------------------------------------------------------------------------
+@dataclass
+class ClusteringResult:
+    algorithm_key: str
+    pipeline: Pipeline
+    params: dict[str, Any]
+    random_state: int
+    X: pd.DataFrame                 # features in original units
+    X_model: np.ndarray             # the preprocessed matrix the algorithm saw
+    labels: np.ndarray              # cluster id per row (-1 = noise for DBSCAN)
+    evaluation: Evaluation
+    training_seconds: float
+    notes: list[str] = field(default_factory=list)
+    problem_type: str = CLUSTERING
+
+    @property
+    def algorithm_name(self) -> str:
+        return get_algorithm(self.algorithm_key).name
+
+
+def train_clustering(
+    data: pd.DataFrame,
+    numeric_features: list[str],
+    categorical_features: list[str],
+    algorithm_key: str,
+    params: dict[str, Any] | None = None,
+    random_state: int = 42,
+    true_labels: pd.Series | None = None,
+) -> ClusteringResult:
+    """Fit a clustering algorithm on all rows.
+
+    Clustering has no correct answers to hold back, so there is no train/test split:
+    the algorithm groups every row, and quality is judged by how compact and
+    separated the groups are.
+    """
+    spec = get_algorithm(algorithm_key)
+    if spec.problem_type != CLUSTERING:
+        raise ValueError(f"{spec.name} is not a clustering algorithm.")
+    features = numeric_features + categorical_features
+    if not features:
+        raise ValueError("At least one feature is required.")
+    if any(f not in data.columns for f in features):
+        raise ValueError("The dataset does not contain the selected features. Reload it in Dataset Studio.")
+    if algorithm_key == "agglomerative" and len(data) > MAX_ROWS_AGGLOMERATIVE:
+        raise ValueError(f"Agglomerative clustering compares every pair of rows, so it is limited to "
+                         f"{MAX_ROWS_AGGLOMERATIVE:,} rows here (this dataset has {len(data):,}). Use K-Means or "
+                         "DBSCAN, or generate a smaller dataset.")
+    params = dict(params or {})
+    n_clusters = params.get("n_clusters")
+    if n_clusters is not None and n_clusters >= len(data):
+        raise ValueError("The number of clusters must be smaller than the number of rows.")
+
+    X = data[features]
+    pipeline = build_pipeline(algorithm_key, numeric_features, categorical_features, params, random_state)
+    preprocess = pipeline.named_steps["preprocess"]
+    start = time.perf_counter()
+    X_model = preprocess.fit_transform(X)
+    labels = pipeline.named_steps["model"].fit_predict(X_model)
+    seconds = time.perf_counter() - start
+
+    evaluation = evaluate_clustering(np.asarray(X_model, dtype=float), labels,
+                                     true_labels.to_numpy() if true_labels is not None else None, random_state)
+    notes = ["Clustering uses every row. There is no test set because there are no correct answers to check "
+             "against."]
+    if spec.needs_scaling:
+        notes.append("Numeric features were standardised first, so a feature measured in large units cannot "
+                     "dominate the distance calculations.")
+    if categorical_features:
+        notes.append(f"Categorical features were one-hot encoded: {', '.join(categorical_features)}.")
+    if X.isna().any().any():
+        notes.append("Missing feature values were filled with the median (numbers) or most frequent value "
+                     "(categories).")
+    return ClusteringResult(algorithm_key, pipeline, params, random_state, X, np.asarray(X_model, dtype=float),
+                            np.asarray(labels), evaluation, seconds, notes)
+
+
+# ---------------------------------------------------------------------------
+# Two-dimensional views of supervised models
+# ---------------------------------------------------------------------------
+@dataclass
+class BoundaryModel:
+    """The model used to draw a 2D decision boundary, and whether it is the real model."""
+
+    pipeline: Pipeline
+    x_feature: str
+    y_feature: str
+    is_full_model: bool
+    test_accuracy: float
+
+
+def boundary_model(result: TrainingResult, x_feature: str, y_feature: str) -> BoundaryModel:
+    """Model whose decision boundary can be drawn on the (x_feature, y_feature) plane.
+
+    If the trained model uses exactly these two numeric features, its real boundary is
+    returned. Otherwise a separate copy of the same algorithm and settings is trained on
+    the same training rows using only these two features, and flagged as such, because
+    the full model's boundary lives in more dimensions than a flat chart can show.
+    """
+    if result.problem_type != CLASSIFICATION:
+        raise ValueError("Decision boundaries apply to classification models only.")
+    if x_feature == y_feature:
+        raise ValueError("Choose two different features.")
+    used = list(result.X_train.columns)
+    if sorted(used) == sorted([x_feature, y_feature]):
+        pipeline = result.pipeline
+        accuracy = result.test_evaluation.metrics["accuracy"]
+        return BoundaryModel(pipeline, x_feature, y_feature, True, accuracy)
+
+    pair = [x_feature, y_feature]
+    pipeline = build_pipeline(result.algorithm_key, pair, [], result.params, result.random_state)
+    pipeline.fit(result.X_train[pair], result.y_train)
+    accuracy = float((pipeline.predict(result.X_test[pair]) == np.asarray(result.y_test)).mean())
+    return BoundaryModel(pipeline, x_feature, y_feature, False, accuracy)
+
+
+def fit_curve(result: TrainingResult, feature: str, n_points: int = 200) -> tuple[pd.DataFrame, bool]:
+    """Model predictions as one numeric feature varies.
+
+    Returns (curve, is_exact). With a single feature the curve is the model's exact fit.
+    With several, every other feature is held at its typical training value (median or
+    most frequent), so the curve is a one-dimensional slice of the model, not the whole model.
+    """
+    if result.problem_type != REGRESSION:
+        raise ValueError("Fit curves apply to regression models only.")
+    X_train = result.X_train
+    if feature not in X_train.columns or not pd.api.types.is_numeric_dtype(X_train[feature]):
+        raise ValueError("Choose a numeric feature used by the model.")
+    values = X_train[feature].dropna()
+    grid = np.linspace(values.min(), values.max(), n_points)
+    typical = {}
+    for column in X_train.columns:
+        if column == feature:
+            continue
+        col = X_train[column]
+        typical[column] = col.median() if pd.api.types.is_numeric_dtype(col) else col.mode(dropna=True).iloc[0]
+    frame = pd.DataFrame({feature: grid, **{c: [v] * n_points for c, v in typical.items()}})[list(X_train.columns)]
+    curve = pd.DataFrame({feature: grid, "prediction": result.pipeline.predict(frame)})
+    return curve, len(X_train.columns) == 1

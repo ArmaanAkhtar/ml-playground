@@ -55,3 +55,18 @@ def residual_distribution(y_true, y_pred, bins: int = 30) -> go.Figure:
     _layout(fig, "Distribution of residuals", height=360)
     fig.update_layout(showlegend=False)
     return fig
+
+
+def fit_chart(X_test, y_test, curve, feature: str, is_exact: bool) -> go.Figure:
+    """Test rows against one feature, with the model's prediction curve."""
+    fig = go.Figure([
+        go.Scatter(x=X_test[feature], y=y_test, mode="markers", marker=MARKER, name="Test rows (actual)",
+                   hovertemplate=f"{feature}: %{{x:.3g}}<br>Actual: %{{y:.3g}}<extra></extra>"),
+        go.Scatter(x=curve[feature], y=curve["prediction"], mode="lines", name="Model prediction",
+                   line=dict(color="#f47230", width=2.5),
+                   hovertemplate=f"{feature}: %{{x:.3g}}<br>Predicted: %{{y:.3g}}<extra></extra>"),
+    ])
+    fig.update_xaxes(title_text=feature)
+    fig.update_yaxes(title_text="Target")
+    title = "Regression fit" if is_exact else f"Model prediction as {feature} changes (other features held fixed)"
+    return _layout(fig, title, height=440)

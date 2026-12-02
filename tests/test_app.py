@@ -140,3 +140,53 @@ def test_model_lab_regression_flow():
     assert not at.exception, at.exception
     labels = [m.label for m in at.metric]
     assert "R² (test)" in labels and "RMSE (test)" in labels
+
+
+def test_model_lab_clustering_flow_and_save(isolated_db):
+    at = run_app()
+    _load_generated_dataset(at)
+    at.switch_page("views/model_laboratory.py").run()
+    at.radio[0].set_value("clustering").run()
+    assert not at.exception, at.exception
+    next(b for b in at.button if b.label == "Run clustering").click().run()
+    assert not at.exception, at.exception
+    assert "Silhouette score" in [m.label for m in at.metric]
+    next(b for b in at.button if b.label == "Save experiment").click().run()
+    assert any("Saved as experiment" in s.value for s in at.success)
+    assert ExperimentManager(isolated_db).list_recent()[0].primary_metric == "silhouette"
+
+
+def test_model_lab_every_clustering_algorithm_through_ui():
+    at = run_app()
+    _load_generated_dataset(at)
+    at.switch_page("views/model_laboratory.py").run()
+    at.radio[0].set_value("clustering").run()
+    for option in at.selectbox[0].options:
+        at.selectbox[0].select(option).run()
+        next(b for b in at.button if b.label == "Run clustering").click().run()
+        assert not at.exception, (option, at.exception)
+        assert not at.error, (option, [e.value for e in at.error])
+
+
+def test_model_comparison_page_runs_and_picks_a_winner():
+    at = run_app()
+    at.switch_page("views/model_comparison.py").run()
+    assert any("Load a dataset first" in i.value for i in at.info)
+    _load_generated_dataset(at)
+    at.switch_page("views/model_comparison.py").run()
+    next(b for b in at.button if b.label == "Run comparison").click().run()
+    assert not at.exception, at.exception
+    assert any("Best by validation F1-score" in s.value for s in at.success) or any(
+        "No single winner" in i.value for i in at.info)
+    assert len(at.dataframe) == 2 and len(at.dataframe[1].value) == 6
+
+
+def test_model_comparison_clustering():
+    at = run_app()
+    _load_generated_dataset(at)
+    at.switch_page("views/model_comparison.py").run()
+    at.radio[0].set_value("clustering").run()
+    next(b for b in at.button if b.label == "Run comparison").click().run()
+    assert not at.exception, at.exception
+    assert any("Best by Silhouette score" in s.value for s in at.success) or any(
+        "No single winner" in i.value for i in at.info)

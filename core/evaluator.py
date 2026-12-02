@@ -12,10 +12,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
+import pandas as pd
 from sklearn.metrics import (
-    accuracy_score, confusion_matrix, f1_score, mean_absolute_error, mean_squared_error, precision_score,
-    r2_score, recall_score, roc_auc_score,
+    accuracy_score, adjusted_rand_score, confusion_matrix, davies_bouldin_score, f1_score, mean_absolute_error,
+    mean_squared_error, precision_score, r2_score, recall_score, roc_auc_score, silhouette_score,
 )
+
+SILHOUETTE_SAMPLE_LIMIT = 5000  # silhouette is O(n²); larger datasets are scored on a fixed random sample
 
 
 @dataclass(frozen=True)
@@ -56,10 +59,21 @@ METRIC_INFO: dict[str, MetricInfo] = {
         MetricInfo("r2", "R²", True,
                    "How much of the target's variation the model explains. 1 is perfect, 0 is no better than "
                    "always predicting the average, and negative is worse than that.", "below 0 up to 1"),
+        MetricInfo("silhouette", "Silhouette score", True,
+                   "How much closer each point is to its own cluster than to the next nearest cluster. Near 1 = "
+                   "tight, well-separated clusters; near 0 = overlapping clusters; negative = points look "
+                   "assigned to the wrong cluster.", "-1 to 1"),
+        MetricInfo("davies_bouldin", "Davies-Bouldin index", False,
+                   "The average similarity between each cluster and its most similar neighbour, comparing "
+                   "spread with distance. Lower means more compact, better-separated clusters.", "0 upward"),
+        MetricInfo("adjusted_rand", "Adjusted Rand index", True,
+                   "How well the clusters match the dataset's known labels, corrected for chance. 1 = identical "
+                   "grouping, 0 = no better than random. Only available when the data has labels.",
+                   "about -0.5 to 1"),
     ]
 }
 
-PRIMARY_METRIC = {"classification": "f1", "regression": "r2"}
+PRIMARY_METRIC = {"classification": "f1", "regression": "r2", "clustering": "silhouette"}
 
 
 @dataclass
@@ -70,6 +84,8 @@ class Evaluation:
     labels: list[Any] = field(default_factory=list)
     averaging: str | None = None
     positive_label: Any = None
+    n_clusters: int | None = None   # clustering only
+    n_noise: int = 0                # clustering only (DBSCAN)
 
     def finite_metrics(self) -> dict[str, float]:
         """Metrics that have a value (for saving)."""
@@ -182,3 +198,47 @@ def overfitting_note(train_value: float | None, test_value: float | None, metric
                     "(underfitting).")
         return f"Training and test {info.label} are close, so the model generalises reasonably to new data."
     return None
+
+
+def evaluate_clustering(X: np.ndarray, labels, true_labels=None, random_state: int = 42) -> Evaluation:
+    """Internal cluster quality (silhouette, Davies-Bouldin) plus agreement with known labels if given.
+
+    ``X`` must be the preprocessed (scaled) feature matrix the algorithm actually saw.
+    DBSCAN noise points (label -1) are excluded from silhouette and Davies-Bouldin,
+    because they do not belong to any cluster.
+    """
+    labels = np.asarray(labels)
+    notes: list[str] = []
+    noise = labels == -1
+    n_noise = int(noise.sum())
+    cluster_ids = sorted(set(labels[~noise]))
+    n_clusters = len(cluster_ids)
+    metrics: dict[str, float | None] = {"silhouette": None, "davies_bouldin": None}
+
+    if n_noise:
+        notes.append(f"{n_noise} point(s) ({n_noise / len(labels):.0%}) were labelled as noise and do not belong "
+                     "to any cluster. They are left out of the silhouette and Davies-Bouldin scores.")
+    clustered = ~noise
+    n_clustered = int(clustered.sum())
+    if n_clusters < 2:
+        notes.append(f"Only {n_clusters} cluster was found. Quality scores need at least two clusters, so try "
+                     "different settings (for DBSCAN, usually a smaller eps or fewer minimum neighbours).")
+    elif n_clusters >= n_clustered:
+        notes.append("Almost every point is its own cluster, so quality scores are not meaningful.")
+    else:
+        sample = None
+        if n_clustered > SILHOUETTE_SAMPLE_LIMIT:
+            sample = SILHOUETTE_SAMPLE_LIMIT
+            notes.append(f"The silhouette score was computed on a random sample of {sample:,} points to keep it fast.")
+        metrics["silhouette"] = float(silhouette_score(X[clustered], labels[clustered], sample_size=sample,
+                                                       random_state=random_state))
+        metrics["davies_bouldin"] = float(davies_bouldin_score(X[clustered], labels[clustered]))
+
+    if true_labels is not None:
+        true_labels = np.asarray(true_labels)
+        known = ~pd.isna(true_labels)
+        metrics["adjusted_rand"] = float(adjusted_rand_score(true_labels[known], labels[known]))
+        notes.append("The adjusted Rand index compares the clusters with the dataset's target column. Clustering "
+                     "never sees that column; this is only a check of whether the natural groups match it.")
+
+    return Evaluation(metrics, notes, labels=cluster_ids, n_clusters=n_clusters, n_noise=n_noise)
