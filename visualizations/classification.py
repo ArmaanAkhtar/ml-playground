@@ -8,7 +8,7 @@ import numpy as np
 import plotly.graph_objects as go
 from sklearn.metrics import auc, precision_recall_curve, roc_curve
 
-from visualizations.dataset import CATEGORICAL, PRIMARY, TEXT, TEXT_SECONDARY, _layout
+from visualizations.dataset import CATEGORICAL, TEXT, _layout
 
 REFERENCE_LINE = dict(color="#9c9c9c", width=1.5, dash="dash")
 SEQUENTIAL_BLUE = [[0.0, "#f4f8fe"], [0.5, "#6aabf1"], [1.0, "#0f4a96"]]

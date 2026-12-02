@@ -5,7 +5,9 @@ import streamlit as st
 
 from core.comparison import CV_FOLD_OPTIONS, compare_clustering, compare_supervised
 from core.evaluator import METRIC_INFO, PRIMARY_METRIC
-from core.model_factory import CLASSIFICATION, CLUSTERING, REGRESSION, get_algorithm, list_algorithms
+from core.model_factory import (
+    CLASSIFICATION, CLUSTERING, LARGE_DATASET_ROWS, REGRESSION, SLOW_ON_LARGE_DATA, get_algorithm, list_algorithms,
+)
 from core.model_trainer import MAX_TEST_SIZE, MIN_TEST_SIZE
 from visualizations import comparison as charts
 
@@ -72,6 +74,12 @@ with right:
 
 st.caption("Every algorithm runs with its default settings, so the comparison is fair. Tune individual models in "
            "the Model Laboratory.")
+slow = [get_algorithm(k).name for k in chosen if k in SLOW_ON_LARGE_DATA]
+if slow and meta["rows"] > LARGE_DATASET_ROWS and problem_type != CLUSTERING:
+    fits = (folds or 0) + 1
+    st.warning(f"With {meta['rows']:,} rows, {', '.join(slow)} can take a while: each is trained {fits} time(s) "
+               f"({'cross-validation plus the final fit' if folds else 'one fit'}). The whole comparison may "
+               "take a few minutes. Fewer folds or a smaller dataset will be faster.")
 run = st.button("Run comparison", type="primary", disabled=not chosen)
 
 if run:

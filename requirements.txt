@@ -1,7 +1,6 @@
-streamlit>=1.46,<2
+streamlit>=1.59,<2
 scikit-learn>=1.5
-numpy>=1.26
-pandas>=2.2
-matplotlib>=3.8
+numpy>=2.0
+pandas>=2.2.2
 plotly>=5.20
 joblib>=1.4

@@ -5,8 +5,9 @@ import streamlit as st
 
 from core.evaluator import METRIC_INFO
 from core.model_factory import CLASSIFICATION, CLUSTERING, REGRESSION, count_by_problem_type, get_algorithm
-from utils.helpers import format_duration, format_timestamp, get_experiment_manager, text_card
+from utils.helpers import format_timestamp, get_experiment_manager, text_card
 
+NO_BREAK_HYPHEN = "\u2011"  # keeps "F1-score" on one line inside cards
 PROBLEM_LABELS = {CLASSIFICATION: "Classification", REGRESSION: "Regression", CLUSTERING: "Clustering"}
 
 MODULES = [
@@ -64,13 +65,18 @@ col2.metric(
 )
 text_card(col3, "Current dataset", dataset_meta["name"] if dataset_meta else "None")
 text_card(col4, "Last trained model",
-          f"{last_trained['algorithm']} ({last_trained['metric']})" if last_trained else "None yet")
+          f"{last_trained['algorithm']} ({last_trained['metric'].replace('-', NO_BREAK_HYPHEN)})"
+          if last_trained else "None yet")
 
 if dataset_meta:
     st.caption(
         f"Dataset: {dataset_meta.get('rows', '?')} rows, {dataset_meta.get('columns', '?')} columns"
         f" - source: {dataset_meta.get('source', 'unknown')}"
     )
+
+if not dataset_meta and not db_error and total_experiments == 0:
+    st.info("**New here? Start in three steps:** 1. open the Dataset Studio and generate the *Moons* dataset; "
+            "2. train a model in the Model Laboratory; 3. save it, and it will appear on this page.")
 
 st.divider()
 
@@ -84,7 +90,7 @@ if not best:
     )
 else:
     best_cols = st.columns(3)
-    for col, problem_type in zip(best_cols, PROBLEM_LABELS):
+    for col, problem_type in zip(best_cols, PROBLEM_LABELS, strict=True):
         with col:
             record = best.get(problem_type)
             st.markdown(f"**{PROBLEM_LABELS[problem_type]}**")
@@ -111,24 +117,24 @@ else:
         [
             {
                 "Name": r.name,
-                "Date": format_timestamp(r.created_at),
-                "Type": PROBLEM_LABELS.get(r.problem_type, r.problem_type),
                 "Algorithm": algorithm_label(r.algorithm),
                 "Dataset": r.dataset_name,
                 "Primary metric": f"{metric_label(r.primary_metric)} = {r.primary_metric_value:.4f}",
-                "Training time": format_duration(r.training_duration),
+                "Saved": format_timestamp(r.created_at),
             }
             for r in recent
         ]
     )
-    st.dataframe(table, hide_index=True, width="stretch")
+    st.dataframe(table, hide_index=True, width="stretch",
+                 column_config={"Name": st.column_config.TextColumn(width="medium"),
+                                "Dataset": st.column_config.TextColumn(width="small")})
 
 st.divider()
 
 # ---------- Navigation ----------
 st.subheader("Modules")
 nav_cols = st.columns(len(MODULES))
-for col, (path, title, description) in zip(nav_cols, MODULES):
+for col, (path, title, description) in zip(nav_cols, MODULES, strict=True):
     with col:
         st.page_link(path, label=title)
         st.caption(description)

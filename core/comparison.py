@@ -26,7 +26,9 @@ from sklearn.model_selection import KFold, StratifiedKFold
 
 from core.evaluator import METRIC_INFO, evaluate_classification, evaluate_regression
 from core.model_factory import CLASSIFICATION, CLUSTERING, REGRESSION, default_ui_values, get_algorithm, ui_to_params
-from core.model_trainer import _scores, build_pipeline, split_data, train_clustering
+from core.model_trainer import (
+    _input_width, _scores, build_pipeline, check_settings_fit_data, split_data, train_clustering,
+)
 
 CV_FOLD_OPTIONS = (0, 3, 5, 10)  # 0 = no cross-validation
 
@@ -206,6 +208,8 @@ def compare_supervised(
         params = ui_to_params(key, default_ui_values(key))
         scores = ModelScores(key)
         try:
+            check_settings_fit_data(key, params, _input_width(numeric_features, categorical_features, X_train),
+                                    len(X_train) - len(X_train) // max(used_folds, 2) if used_folds else len(X_train))
             base = build_pipeline(key, numeric_features, categorical_features, params, random_state)
             if splitter is not None:
                 fold_evals = []

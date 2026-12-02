@@ -137,3 +137,17 @@ def test_invalid_training_requests_raise(moons, kwargs, message):
     args.update(kwargs)
     with pytest.raises(ValueError, match=message):
         train_model(**args)
+
+
+def test_knn_with_more_neighbours_than_rows_gives_a_clear_error():
+    small = generate_dataset("moons", n_samples=24).data
+    with pytest.raises(ValueError, match="more than the 18 training rows"):
+        train_model(small, "target", FEATURES, [], CLASSIFICATION, "knn_classifier", {"n_neighbors": 30})
+
+
+def test_polynomial_explosion_is_blocked_before_training():
+    wide = generate_dataset("linear_regression", n_samples=100, n_features=20).data
+    features = [f"feature_{i}" for i in range(1, 21)]
+    with pytest.raises(ValueError, match="polynomial terms"):
+        train_model(wide, "target", features, [], REGRESSION, "polynomial_regression", {"degree": 6})
+    train_model(wide, "target", features, [], REGRESSION, "polynomial_regression", {"degree": 2})  # 230 terms: fine

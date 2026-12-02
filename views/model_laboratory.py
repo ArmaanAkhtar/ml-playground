@@ -9,7 +9,8 @@ from core.model_exporter import (
     PREDICTS_NEW_DATA, experiment_report, export_model, model_filename, record_from_result,
 )
 from core.model_factory import (
-    CLASSIFICATION, CLUSTERING, REGRESSION, ParamSpec, default_ui_values, get_algorithm, list_algorithms,
+    CLASSIFICATION, CLUSTERING, LARGE_DATASET_ROWS, REGRESSION, SLOW_ON_LARGE_DATA, ParamSpec, default_ui_values,
+    get_algorithm, list_algorithms,
     ui_to_params,
 )
 from core.model_trainer import (
@@ -65,13 +66,27 @@ def render_control(param: ParamSpec, key: str):
     return st.selectbox(param.label, options, index=options.index(param.default), help=param.help, key=key)
 
 
+def remember(name: str, *args, compute):
+    """Compute once per trained model and reuse on later page refreshes.
+
+    Streamlit re-runs the whole page whenever any control changes, so expensive
+    views (2D boundary models, fit curves, PCA, silhouettes) are cached alongside
+    the result they belong to and discarded when a new model is trained.
+    """
+    cache = st.session_state["lab_result"].setdefault("cache", {})
+    key = (name, *args)
+    if key not in cache:
+        cache[key] = compute()
+    return cache[key]
+
+
 def fmt(value) -> str:
     return "n/a" if value is None else f"{value:.4f}"
 
 
 def metric_row(metrics: dict, keys: list[str], suffix: str) -> None:
     keys = [k for k in keys if k in metrics]
-    for col, key in zip(st.columns(len(keys)), keys):
+    for col, key in zip(st.columns(len(keys)), keys, strict=True):
         info = METRIC_INFO[key]
         direction = "Higher is better" if info.higher_is_better else "Lower is better"
         col.metric(f"{info.label}{suffix}", fmt(metrics[key]),
@@ -144,16 +159,21 @@ def show_classification_charts(result, numeric_used: list[str]) -> None:
             if x_feature == y_feature:
                 st.caption("Choose two different features.")
             else:
-                try:
+                def build_boundary():
                     bm = boundary_model(result, x_feature, y_feature)
+                    title = ("Decision boundary of your model" if bm.is_full_model
+                             else f"Decision boundary of a 2-feature model ({x_feature}, {y_feature})")
+                    figure = clf_charts.decision_boundary_chart(
+                        bm.pipeline, x_feature, y_feature, result.X_test, result.y_test, labels, title)
+                    return bm, figure
+
+                try:
+                    with st.spinner("Drawing the decision boundary..."):
+                        bm, figure = remember("boundary", x_feature, y_feature, compute=build_boundary)
                 except ValueError as exc:
                     st.error(str(exc))
                 else:
-                    title = ("Decision boundary of your model" if bm.is_full_model
-                             else f"Decision boundary of a 2-feature model ({x_feature}, {y_feature})")
-                    st.plotly_chart(clf_charts.decision_boundary_chart(
-                        bm.pipeline, x_feature, y_feature, result.X_test, result.y_test, labels, title),
-                        width="stretch")
+                    st.plotly_chart(figure, width="stretch")
                     if bm.is_full_model:
                         st.caption("The shaded regions show which class the model predicts at every point. "
                                    "Markers are test rows in their true class; crosses are rows the model got "
@@ -201,7 +221,7 @@ def show_regression_charts(result, numeric_used: list[str]) -> None:
             st.caption("A fit curve needs at least one numeric feature.")
         else:
             feature = st.selectbox("Feature", numeric_used, key="fit_feature")
-            curve, exact = fit_curve(result, feature)
+            curve, exact = remember("fit", feature, compute=lambda: fit_curve(result, feature))
             st.plotly_chart(reg_charts.fit_chart(result.X_test, result.y_test, curve, feature, exact),
                             width="stretch")
             if exact:
@@ -262,7 +282,8 @@ def show_clustering_results(result, meta: dict) -> None:
             st.caption("Each colour and shape is one cluster; stars mark the average position of each cluster's "
                        "members." + extra)
         else:
-            coords, variance = clu_charts.pca_projection(result.X_model, result.random_state)
+            coords, variance = remember("pca", compute=lambda: clu_charts.pca_projection(result.X_model,
+                                                                                         result.random_state))
             st.plotly_chart(clu_charts.cluster_scatter(
                 coords[:, 0], coords[:, 1], result.labels, f"Principal component 1 ({variance[0]:.0%} of variance)",
                 f"Principal component 2 ({variance[1]:.0%} of variance)", "Clusters (PCA projection)"),
@@ -277,8 +298,8 @@ def show_clustering_results(result, meta: dict) -> None:
         if ev.metrics.get("silhouette") is None:
             st.caption("Silhouette analysis needs at least two clusters.")
         else:
-            fig, sampled = clu_charts.silhouette_chart(result.X_model, result.labels, ev.metrics["silhouette"],
-                                                       result.random_state)
+            fig, sampled = remember("silhouette", compute=lambda: clu_charts.silhouette_chart(
+                result.X_model, result.labels, ev.metrics["silhouette"], result.random_state))
             st.plotly_chart(fig, width="stretch")
             st.caption("Each bar is one point. Long bars to the right = the point sits firmly in its cluster; bars "
                        "below zero = the point is closer to another cluster." +
@@ -310,7 +331,7 @@ def save_section(result, meta: dict) -> None:
 
     st.markdown("**Download**")
     d1, d2 = st.columns(2)
-    d1.download_button("Trained model (.joblib)", data=export_model(result, meta),
+    d1.download_button("Trained model (.joblib)", data=lambda: export_model(result, meta),
                        file_name=model_filename(result), mime="application/octet-stream",
                        help="The full fitted pipeline: missing-value filling, scaling, encoding and the model.")
     d2.download_button("Experiment report (.md)", data=experiment_report(record).encode("utf-8"),
@@ -401,6 +422,9 @@ with config_col:
             n_test = int(np.ceil(meta["rows"] * test_pct / 100))
             st.caption(f"{meta['rows'] - n_test:,} rows for training, {n_test:,} rows for testing.")
 
+    if algo_key in SLOW_ON_LARGE_DATA and meta["rows"] > LARGE_DATASET_ROWS:
+        st.caption(f"{spec.name} gets slow on large datasets. With {meta['rows']:,} rows, training can take "
+                   "around half a minute.")
     train_clicked = st.button("Run clustering" if problem_type == CLUSTERING else "Train model", type="primary")
 
 with about_col:

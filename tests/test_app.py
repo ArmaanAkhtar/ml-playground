@@ -117,7 +117,7 @@ def test_model_lab_train_and_save_classification(isolated_db):
     at.switch_page("views/overview.py").run()
     metrics = {m.label: m.value for m in at.metric}
     assert metrics["Saved experiments"] == "1"
-    assert card_text(at, "Last trained model").startswith("Logistic Regression (F1-score ")
+    assert card_text(at, "Last trained model").startswith("Logistic Regression (F1\u2011score ")
 
 
 def test_model_lab_every_algorithm_trains_through_the_ui():
@@ -259,3 +259,31 @@ def test_learning_center_every_topic_and_algorithm():
         for option in at.selectbox(key=f"lc_algo_{problem_type}").options:
             at.selectbox(key=f"lc_algo_{problem_type}").select(option).run()
             assert not at.exception, (option, at.exception)
+
+
+def test_expensive_views_are_computed_once_per_trained_model(monkeypatch):
+    """Page refreshes must not retrain the 2D boundary model (it can take seconds on big data)."""
+    import core.model_trainer as trainer
+    calls = []
+    real = trainer.boundary_model
+
+    def counting(*args, **kwargs):
+        calls.append(args[1:])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(trainer, "boundary_model", counting)
+    at = run_app()
+    _load_generated_dataset(at)
+    at.switch_page("views/model_laboratory.py").run()
+    next(b for b in at.button if b.label == "Train model").click().run()
+    assert not at.exception, at.exception
+    at.run()
+    at.run()
+    assert len(calls) == 1
+    next(b for b in at.button if b.label == "Train model").click().run()  # a new model gets a new boundary
+    assert len(calls) == 2
+
+
+def test_first_visit_shows_where_to_start():
+    at = run_app()
+    assert any("New here?" in i.value for i in at.info)

@@ -7,7 +7,7 @@ from core.data_generator import (
     GENERATORS, MAX_CLASSES, MAX_FEATURES, MAX_SAMPLES, MIN_SAMPLES, TARGET_COLUMN, generate_dataset,
 )
 from core.data_processor import (
-    MISSING_DROP_ROWS, MISSING_IMPUTE, NUMERIC, dataset_meta, dataset_quality_issues, default_features,
+    MISSING_DROP_ROWS, MISSING_IMPUTE, dataset_meta, dataset_quality_issues, default_features,
     infer_problem_type, load_csv, prepare_dataset, profile_columns,
 )
 from core.model_factory import CLASSIFICATION, CLUSTERING, REGRESSION

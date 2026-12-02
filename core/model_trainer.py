@@ -9,6 +9,7 @@ Order of operations (this order is what prevents data leakage):
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -25,6 +26,8 @@ from core.evaluator import Evaluation, evaluate_classification, evaluate_cluster
 from core.model_factory import CLASSIFICATION, CLUSTERING, REGRESSION, create_estimator, get_algorithm
 
 MIN_TEST_SIZE, MAX_TEST_SIZE = 0.1, 0.5
+# Polynomial expansion creates comb(p + d, d) - 1 columns; beyond this the model is huge and slow.
+MAX_POLYNOMIAL_TERMS = 2000
 # Agglomerative clustering stores all pairwise distances: memory grows with rows².
 MAX_ROWS_AGGLOMERATIVE = 5000
 
@@ -81,6 +84,24 @@ def build_pipeline(algorithm_key: str, numeric: list[str], categorical: list[str
         ("preprocess", build_preprocessor(numeric, categorical, scale=spec.needs_scaling)),
         ("model", create_estimator(algorithm_key, params, random_state=random_state)),
     ])
+
+
+def check_settings_fit_data(algorithm_key: str, params: dict[str, Any], n_features_in: int, n_train_rows: int) -> None:
+    """Catch settings that cannot work for this data before training, with a readable explanation."""
+    if algorithm_key == "knn_classifier" and params.get("n_neighbors", 5) > n_train_rows:
+        raise ValueError(f"k = {params.get('n_neighbors')} neighbours is more than the {n_train_rows} training rows. "
+                         "Choose a smaller k or use more data.")
+    if algorithm_key == "polynomial_regression":
+        degree = params.get("degree", 2)
+        terms = math.comb(n_features_in + degree, degree) - 1
+        if terms > MAX_POLYNOMIAL_TERMS:
+            raise ValueError(f"Degree {degree} with {n_features_in} input columns would create {terms:,} polynomial "
+                             f"terms (limit {MAX_POLYNOMIAL_TERMS:,}). Lower the degree or use fewer features.")
+
+
+def _input_width(numeric: list[str], categorical: list[str], X: pd.DataFrame) -> int:
+    """Number of columns the model sees after one-hot encoding."""
+    return len(numeric) + sum(X[c].nunique(dropna=True) for c in categorical)
 
 
 def can_stratify(y: pd.Series, test_size: float) -> tuple[bool, str | None]:
@@ -151,6 +172,8 @@ def train_model(
         raise ValueError("The training set contains only one class, so there is nothing to learn. "
                          "Use more data or a different split.")
 
+    check_settings_fit_data(algorithm_key, params or {}, _input_width(numeric_features, categorical_features, X_train),
+                            len(X_train))
     pipeline = build_pipeline(algorithm_key, numeric_features, categorical_features, params, random_state)
     start = time.perf_counter()
     try:

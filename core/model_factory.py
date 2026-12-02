@@ -27,6 +27,10 @@ REGRESSION = "regression"
 CLUSTERING = "clustering"
 PROBLEM_TYPES = (CLASSIFICATION, REGRESSION, CLUSTERING)
 
+# Algorithms whose training time grows quickly with rows (measured: 15-20 s at 20,000 rows x 20 features)
+SLOW_ON_LARGE_DATA = frozenset({"svm_classifier", "svr", "random_forest_classifier", "random_forest_regressor"})
+LARGE_DATASET_ROWS = 5000
+
 
 def _polynomial_regression(degree: int = 2, include_bias: bool = False) -> Pipeline:
     """Polynomial regression = polynomial feature expansion + ordinary least squares."""

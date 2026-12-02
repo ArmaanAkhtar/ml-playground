@@ -70,7 +70,7 @@ def apply_base_styles() -> None:
         div[data-testid="stMetricLabel"] p { color: #52607A; font-size: 0.85rem; }
         div[data-testid="stMetricValue"] { font-size: 1.6rem; font-weight: 600; }
         .mlp-card { background: #FFFFFF; border: 1px solid #E3E8EF; border-radius: 8px;
-                    padding: 0.9rem 1rem; height: 100%; }
+                    padding: 0.9rem 1rem; height: 100%; min-height: 5.75rem; }
         .mlp-card-label { color: #52607A; font-size: 0.85rem; margin-bottom: 0.35rem; }
         .mlp-card-value { color: #0F1B2D; font-size: 1.15rem; font-weight: 600; line-height: 1.3;
                           overflow-wrap: anywhere; }
