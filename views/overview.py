@@ -9,11 +9,11 @@ from utils.helpers import format_duration, format_timestamp, get_experiment_mana
 PROBLEM_LABELS = {CLASSIFICATION: "Classification", REGRESSION: "Regression", CLUSTERING: "Clustering"}
 
 MODULES = [
-    ("pages/dataset_studio.py", "Dataset Studio", "Generate synthetic data or upload a CSV, then explore it."),
-    ("pages/model_laboratory.py", "Model Laboratory", "Configure, train and evaluate a single algorithm."),
-    ("pages/model_comparison.py", "Model Comparison", "Run several algorithms on the same split and compare."),
-    ("pages/learning_center.py", "Learning Center", "Plain-English explanations and the maths behind each model."),
-    ("pages/experiment_history.py", "Experiment History", "Review, compare, export and delete saved experiments."),
+    ("views/dataset_studio.py", "Dataset Studio", "Generate synthetic data or upload a CSV, then explore it."),
+    ("views/model_laboratory.py", "Model Laboratory", "Configure, train and evaluate a single algorithm."),
+    ("views/model_comparison.py", "Model Comparison", "Run several algorithms on the same split and compare."),
+    ("views/learning_center.py", "Learning Center", "Plain-English explanations and the maths behind each model."),
+    ("views/experiment_history.py", "Experiment History", "Review, compare, export and delete saved experiments."),
 ]
 
 

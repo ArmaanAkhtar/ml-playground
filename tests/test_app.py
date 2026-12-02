@@ -8,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 from core.experiment_manager import ExperimentManager, ExperimentRecord
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = sorted((ROOT / "pages").glob("*.py"))
+PAGES = sorted((ROOT / "views").glob("*.py"))
 
 
 @pytest.fixture(autouse=True)
@@ -53,6 +53,23 @@ def test_overview_shows_real_saved_data(isolated_db):
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: p.stem)
 def test_every_page_renders(page):
     at = run_app()
-    at.switch_page(f"pages/{page.name}").run()
+    at.switch_page(f"views/{page.name}").run()
     assert not at.exception, at.exception
     assert at.title, f"{page.name} rendered no title"
+
+
+def test_dataset_studio_generate_flow_updates_overview():
+    at = run_app()
+    at.switch_page("views/dataset_studio.py").run()
+    assert not at.exception
+    generate = next(b for b in at.button if b.label == "Generate dataset")
+    generate.click().run()
+    assert not at.exception, at.exception
+    assert at.session_state["dataset"] is not None
+    meta = at.session_state["dataset_meta"]
+    assert meta["rows"] == 300 and meta["target"] == "target"
+    assert any("Generated 300 rows" in s.value for s in at.success)
+
+    at.switch_page("views/overview.py").run()
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Current dataset"] == meta["name"]

@@ -4,15 +4,27 @@
 
 ### Explore. Train. Understand.
 
-**A hands-on playground where you learn machine learning by doing it, not just reading about it.**
+**A hands-on machine learning playground where you learn by experimenting, not just by reading.**
+
+Generate a dataset, pick an algorithm, move a slider, and watch the model change in front of you.
+Then read a plain-English explanation of what just happened and why.
 
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-1f3a5f?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-App-2563EB?logo=streamlit&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-1f3a5f?logo=scikitlearn&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-38%20passing-2563EB)
-![Status](https://img.shields.io/badge/status-Phase%201%20of%206-1f3a5f)
+![Plotly](https://img.shields.io/badge/Plotly-Charts-2563EB?logo=plotly&logoColor=white)
+![Tested with pytest](https://img.shields.io/badge/tested%20with-pytest-1f3a5f?logo=pytest&logoColor=white)
+
+[Why it exists](#why-this-project-exists) ·
+[Features](#features) ·
+[Getting started](#getting-started) ·
+[How to use it](#how-to-use-it) ·
+[Algorithms](#algorithms-included) ·
+[Project status](#project-status)
 
 </div>
+
+> **Under active development.** ML Playground is being built in six phases. The [Project status](#project-status) section shows exactly which parts are finished today.
 
 ---
 
@@ -23,32 +35,82 @@ Most people learn machine learning in one of two ways:
 - **Reading theory** full of equations, without ever seeing what a model actually does.
 - **Copying code** that works, without understanding *why* it works.
 
-ML Playground sits in the middle. You pick a dataset, pick an algorithm, move a slider, and **watch the model change in front of you**. Then you read a plain-English explanation of what just happened.
+ML Playground sits in the middle. Every concept is something you can **touch**:
 
-> Change K in K-Nearest Neighbors from 1 to 30 and you will *see* overfitting turn into underfitting. That is worth more than a page of definitions.
+- Change `K` in K-Nearest Neighbors from 1 to 30 and *see* overfitting turn into underfitting.
+- Add noise to a dataset and *watch* the decision boundary get confused.
+- Train five models on the same data and *find out* which one really wins, and by which measure.
 
----
-
-## A quick look
-
-![ML Playground overview dashboard](docs/screenshots/overview.png)
-
-*The Overview dashboard: saved experiments, the best model for each problem type, and your recent history. Every number comes from real saved results, never placeholders.*
+The goal is simple: by the time you leave, you should understand the **why**, not just the **how**.
 
 ---
 
-## What you can do
+## Screenshots
 
-| | Feature | What it means for you | Status |
-|---|---|---|---|
-| 1 | **Overview Dashboard** | See your experiments, best models and recent work at a glance | Available |
-| 2 | **Dataset Studio** | Generate datasets (moons, circles, blobs, regression curves) or upload your own CSV | Phase 2 |
-| 3 | **Model Laboratory** | Choose one of 14 algorithms, tune it, train it, and see the results | Phase 3 |
-| 4 | **Visual Explanations** | Decision boundaries, confusion matrices, ROC curves, residual plots, cluster maps | Phase 4 |
-| 5 | **Model Comparison** | Run several algorithms on the *same* data split and find out which one wins | Phase 4 |
-| 6 | **Learning Center** | Simple explanations, intuition and key equations for every algorithm | Phase 5 |
-| 7 | **Experiment History** | Save, compare, export and delete your experiments | Phase 5 |
-| 8 | **Export** | Download datasets, results and trained models (with preprocessing included) | Phase 5 |
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/overview.png" alt="Overview dashboard"/></td>
+    <td width="50%"><img src="docs/screenshots/dataset_studio.png" alt="Dataset Studio scatter plot"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Overview</b>: experiments, best models and recent history</td>
+    <td align="center"><b>Dataset Studio</b>: a generated dataset coloured and shaped by class</td>
+  </tr>
+</table>
+
+---
+
+## Features
+
+### Overview dashboard
+A home screen that shows your **real** activity: total saved experiments, the algorithm library, the active dataset, the last trained model, the best model for each problem type and your recent experiments. A new install shows helpful empty states, never invented numbers.
+
+### Dataset Studio
+- **Generate synthetic datasets**: Blobs, Moons and Circles for classification, plus linear and nonlinear datasets for regression. You control the number of samples, features, classes, noise and random seed. The same seed always gives the same data.
+- **Upload your own CSV**: comma, semicolon and tab separated files, in UTF-8 or older Windows encodings.
+- **Automatic quality checks**: missing values, duplicate rows, duplicate or identical columns, ID-like columns, date and free-text columns, single-class targets, imbalanced classes and datasets that are too small.
+- **Nothing is deleted silently.** Every excluded column comes with a reason, and every removed row is counted and reported.
+- **Explore visually**: target distribution, scatter plots, histograms, a correlation heatmap and feature box plots.
+- **Download** the prepared dataset as CSV.
+
+### Model Laboratory
+- Choose **classification**, **regression** or **clustering**, then pick from 14 algorithms.
+- Every algorithm comes with a short explanation, the intuition behind it, its important parameters and interactive controls.
+- Training runs through a **scikit-learn Pipeline**, so preprocessing (filling missing values, scaling, one-hot encoding) is learned from the **training data only**.
+- **Stratified** train/test splits for classification and fixed random seeds for reproducible results.
+
+### Model visualisation
+| Problem type | Charts |
+|---|---|
+| Classification | Decision boundary, confusion matrix, ROC curve, precision-recall curve, actual vs predicted |
+| Regression | Actual vs predicted, regression fit, residual plot, residual distribution |
+| Clustering | Cluster map, cluster sizes, silhouette analysis |
+
+When a dataset has more than two features, the app says clearly that a 2D picture is a **projection** of a selected pair of features, not the model's full decision boundary.
+
+### Model evaluation
+Every metric comes with a plain-English definition and says whether higher or lower is better.
+
+| Problem type | Metrics |
+|---|---|
+| Classification | Accuracy, Precision, Recall, F1-score, ROC-AUC, Confusion matrix |
+| Regression | MAE, MSE, RMSE, R² |
+| Clustering | Silhouette score, Davies-Bouldin index |
+
+Edge cases are handled honestly, for example a model that predicts only one class, or a test set that is too small to measure.
+
+### Model comparison
+Train several algorithms on the **same dataset and the same split**, then compare their metrics and training times side by side, with charts. The app picks the best model **for the metric you choose** and explains why "best" always depends on the problem.
+
+### Learning Center
+A built-in guide for every algorithm: what it is, what problem it solves, how it works, the intuition, key equations, strengths, weaknesses, use cases, a worked example and common mistakes. It also covers the core ideas:
+
+> Supervised vs unsupervised learning · Regression · Classification · Clustering · Training and testing · Overfitting and underfitting · Bias-variance trade-off · Gradient descent · Feature scaling · Cross-validation · Regularization · Model evaluation
+
+### Experiment history and export
+- **Save experiments** with their name, date, dataset, algorithm, hyperparameters, metrics and training time, stored in a local SQLite database.
+- **Compare, export and delete** saved experiments.
+- **Download** datasets and comparison results as CSV, experiment reports, and trained models as Joblib files **with their preprocessing pipeline included**, so a saved model can be used on new data straight away.
 
 ---
 
@@ -56,18 +118,19 @@ ML Playground sits in the middle. You pick a dataset, pick an algorithm, move a 
 
 ```mermaid
 flowchart LR
-    A[Dataset Studio<br/>generate or upload data] --> B[Model Laboratory<br/>pick and tune an algorithm]
+    A[Dataset Studio<br/>generate or upload] --> B[Model Laboratory<br/>choose and tune]
     B --> C[Evaluation<br/>metrics and charts]
-    C --> D[Experiment History<br/>save and compare]
+    C --> D[Experiment History<br/>save and export]
     C --> E[Model Comparison<br/>which model wins?]
     F[Learning Center<br/>understand the why] -.-> B
 ```
 
-1. **Bring data.** Generate a synthetic dataset or upload a CSV.
-2. **Choose a model.** Classification, regression or clustering.
-3. **Train it.** The data is split into training and test sets *before* any preprocessing, so the model never peeks at the test data.
-4. **Understand it.** Read the metrics, study the charts, and check the Learning Center.
-5. **Save it.** Keep the experiment and compare it with later attempts.
+1. **Bring data**: generate a synthetic dataset or upload a CSV.
+2. **Check it**: the app flags quality problems before they become model problems.
+3. **Choose a model**: classification, regression or clustering.
+4. **Train it**: the data is split into training and test sets *before* any preprocessing, so the model never peeks at the test data.
+5. **Understand it**: read the metrics, study the charts and open the Learning Center.
+6. **Save and compare**: keep the experiment and compare it with other attempts.
 
 ---
 
@@ -75,38 +138,41 @@ flowchart LR
 
 ### Classification: *"Which group does this belong to?"*
 
-| Algorithm | In one sentence |
-|---|---|
-| Logistic Regression | Draws a straight line between classes and gives a probability for each side. |
-| K-Nearest Neighbors | Looks at the closest examples and goes with the majority. |
-| Decision Tree | Asks a series of yes/no questions about the features. |
-| Random Forest | Asks many different trees and takes a vote. |
-| Support Vector Machine | Finds the boundary with the widest safety gap between classes. |
-| Gaussian Naive Bayes | Uses probability, assuming each feature acts independently. |
+| Algorithm | In one sentence | Good for |
+|---|---|---|
+| Logistic Regression | Draws a straight boundary and gives a probability for each side. | A fast, explainable baseline |
+| K-Nearest Neighbors | Looks at the closest examples and goes with the majority. | Small datasets with local patterns |
+| Decision Tree | Asks a series of yes/no questions about the features. | Rules that humans can read |
+| Random Forest | Asks many different trees and takes a vote. | Strong accuracy with little tuning |
+| Support Vector Machine | Finds the boundary with the widest safety gap between classes. | Complex boundaries on medium-sized data |
+| Gaussian Naive Bayes | Uses probability, assuming each feature acts independently. | Very fast training, simple data |
 
 ### Regression: *"What number should I predict?"*
 
-| Algorithm | In one sentence |
-|---|---|
-| Linear Regression | Fits the best straight line through the data. |
-| Polynomial Regression | Fits a curve instead of a line. |
-| Decision Tree Regressor | Splits the data into regions and predicts each region's average. |
-| Random Forest Regressor | Averages the predictions of many trees. |
-| Support Vector Regression | Fits a line while ignoring small errors inside a tolerance band. |
+| Algorithm | In one sentence | Good for |
+|---|---|---|
+| Linear Regression | Fits the best straight line through the data. | Simple, explainable relationships |
+| Polynomial Regression | Fits a curve instead of a line. | Smooth curved trends |
+| Decision Tree Regressor | Splits the data into regions and predicts each region's average. | Step-like, non-linear patterns |
+| Random Forest Regressor | Averages the predictions of many trees. | Strong general-purpose predictions |
+| Support Vector Regression | Fits a line while ignoring small errors inside a tolerance band. | Data with outliers and noise |
 
 ### Clustering: *"Which points naturally belong together?"*
 
-| Algorithm | In one sentence |
-|---|---|
-| K-Means | Places K centres and moves them until each sits in the middle of its group. |
-| DBSCAN | Finds dense crowds of points and marks loners as noise. |
-| Agglomerative Clustering | Starts with every point alone and keeps merging the closest groups. |
+| Algorithm | In one sentence | Good for |
+|---|---|---|
+| K-Means | Places K centres and moves them until each sits in the middle of its group. | Round, similar-sized groups |
+| DBSCAN | Finds dense crowds of points and marks loners as noise. | Odd shapes and outlier detection |
+| Agglomerative Clustering | Starts with every point alone and keeps merging the closest groups. | Understanding group hierarchy |
 
 ---
 
 ## Getting started
 
-You need **Python 3.11 or 3.12** and **Git**.
+### Requirements
+- **Python 3.11 or 3.12**
+- **Git**
+- About 500 MB of free disk space for the libraries
 
 ### Windows (PowerShell)
 
@@ -115,28 +181,26 @@ You need **Python 3.11 or 3.12** and **Git**.
 winget install -e --id Python.Python.3.12
 winget install -e --id Git.Git
 
-# 2. Get the project
-git clone https://github.com/ArmaanAkhtar/ml-playground
+# 2. Download the project
+git clone https://github.com/ArmaanAkhtar/ml-playground.git
 cd ml-playground
 
 # 3. Create and activate a virtual environment
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 
-# 4. Install everything
+# 4. Install the libraries
 python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 
-# 5. Launch
+# 5. Launch the app
 streamlit run app.py
 ```
-
-> **Seeing "running scripts is disabled"?** Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again.
 
 ### macOS / Linux
 
 ```bash
-git clone https://github.com/ArmaanAkhtar/ml-playground
+git clone https://github.com/ArmaanAkhtar/ml-playground.git
 cd ml-playground
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -147,8 +211,89 @@ streamlit run app.py
 The app opens automatically at **http://localhost:8501**.
 
 ### Using VS Code
+1. Open the `ml-playground` folder.
+2. When asked, select the `.venv` interpreter (or press `Ctrl+Shift+P` and choose **Python: Select Interpreter**).
+3. Press **F5** and choose **Run ML Playground (Streamlit)**.
+4. Open the **Testing** panel on the left to run the tests with one click.
 
-Open the folder, select the `.venv` interpreter when asked, then press **F5** and choose **Run ML Playground (Streamlit)**. Tests appear in the Testing panel on the left.
+### Next time
+```powershell
+.venv\Scripts\Activate.ps1     # macOS/Linux: source .venv/bin/activate
+streamlit run app.py
+```
+
+---
+
+## How to use it
+
+1. **Start in the Dataset Studio.** Generate *Moons* with 300 samples, or upload your own CSV. Read the quality checks, choose the target column (what you want to predict) and the feature columns (the inputs), then click **Use this dataset**.
+2. **Explore before training.** Open the **Visualise** tab. Can you already see the classes separating in the scatter plot? Are the classes balanced?
+3. **Train in the Model Laboratory.** Pick an algorithm, read its short explanation, adjust a parameter and train. Look at more than accuracy: check precision, recall and the confusion matrix.
+4. **Experiment.** Change one parameter at a time and watch how the decision boundary and the metrics respond. Save the runs you want to keep.
+5. **Compare.** Run several algorithms in **Model Comparison** on the same split and see which one wins for the metric you care about.
+6. **Learn.** Whenever something surprises you, open the **Learning Center** for that algorithm or concept.
+
+**Try this first:** generate *Circles*, train Logistic Regression, then train an SVM with the RBF kernel. Logistic Regression can only draw straight boundaries, so it struggles. Seeing *why* is the whole point of this project.
+
+---
+
+## Project structure
+
+```
+ml-playground/
+├── app.py                     # Starts the app: page setup, shared state, navigation
+├── views/                     # One file per screen (user interface only)
+│   ├── overview.py
+│   ├── dataset_studio.py
+│   ├── model_laboratory.py
+│   ├── model_comparison.py
+│   ├── learning_center.py
+│   └── experiment_history.py
+├── core/                      # Machine learning logic (no user interface code)
+│   ├── data_generator.py      #   synthetic datasets
+│   ├── data_processor.py      #   CSV loading, profiling and preparation
+│   ├── model_factory.py       #   registry of all 14 algorithms
+│   ├── experiment_manager.py  #   SQLite storage for experiments
+│   └── ...                    #   training, evaluation and export modules
+├── visualizations/            # Plotly chart builders for datasets and models
+├── utils/                     # Validation, formatting and styling helpers
+├── tests/                     # Automated tests (pytest)
+├── data/                      # Local database and exports (not uploaded to Git)
+├── docs/screenshots/          # Images used in this README
+├── .streamlit/config.toml     # Theme and upload size limit
+├── .vscode/                   # One-click run, debug and test settings
+├── requirements.txt           # Libraries needed to run the app
+└── requirements-dev.txt       # Adds the testing tools
+```
+
+**Design rule:** the code in `core/` never touches the user interface. That makes the machine learning logic easy to test and easy to reuse later, for example behind an API.
+
+---
+
+## Principles this project follows
+
+| Principle | What it means in practice |
+|---|---|
+| **No fake numbers** | Every metric, chart and dashboard figure comes from a real trained model or a real saved result. |
+| **No data leakage** | Preprocessing learns only from the training data. The test set is never used to fill values, scale or tune. |
+| **Reproducible** | Fixed random seeds, so the same settings give the same results every time. |
+| **Nothing silently removed** | Excluded columns and removed rows are always counted and explained. |
+| **Honest charts** | A 2D picture of a many-feature model is clearly labelled as a projection. |
+| **Accuracy is not everything** | Several metrics are shown side by side, each with its meaning and direction. |
+| **Accessible visuals** | A colour-blind-checked palette, with marker shapes as well as colours to tell classes apart. |
+| **Safe file handling** | Uploaded files are only parsed as data. Nothing is executed and nothing is written to disk. |
+
+---
+
+## What you will learn
+
+- The difference between **supervised** and **unsupervised** learning
+- Why we split data into **training and test sets**, and what **data leakage** is
+- What **overfitting** and **underfitting** look like, and the **bias-variance trade-off**
+- Why **feature scaling** matters for some algorithms (KNN, SVM) but not others (trees)
+- How to read a **confusion matrix**, **ROC curve** and **residual plot**
+- How to choose the **right metric** for the problem, especially with **imbalanced classes**
+- How clustering algorithms find structure **without labels**
 
 ---
 
@@ -158,87 +303,78 @@ Open the folder, select the `.venv` interpreter when asked, then press **F5** an
 pytest
 ```
 
-The test suite checks that every algorithm builds and trains, that experiments save and load correctly, that bad data is rejected instead of being saved, and that every page of the app opens without errors.
+The test suite checks that:
+- every algorithm builds and trains on suitable data
+- dataset generation is valid and reproducible
+- CSV loading handles messy, broken and unsupported files correctly
+- invalid settings and bad data are rejected with clear messages
+- experiments save, load and delete correctly
+- every screen of the app opens without errors
 
 ---
 
-## Project structure
+## Project status
 
-```
-ml-playground/
-├── app.py                     # Starts the app and sets up navigation
-├── pages/                     # One file per screen (UI only)
-├── core/                      # The machine learning logic
-│   ├── model_factory.py       #   all 14 algorithms in one registry
-│   └── experiment_manager.py  #   saves experiments to a local SQLite database
-├── visualizations/            # Chart builders
-├── utils/                     # Validation, formatting and styling helpers
-├── tests/                     # Automated tests
-├── data/                      # Your local database and exports (not uploaded to Git)
-├── docs/screenshots/          # Images used in this README
-├── .streamlit/config.toml     # Theme and upload size limit
-└── .vscode/                   # One-click run and debug settings
-```
-
-**Design rule:** the ML code in `core/` never touches the user interface. That keeps it easy to test and easy to reuse later, for example behind an API.
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Project structure, application shell, Overview dashboard, experiment database | Done |
+| 2 | Dataset Studio: generation, CSV upload, validation, dataset charts | Done |
+| 3 | Model Laboratory: classification and regression training and evaluation | Next |
+| 4 | Clustering, model comparison, model visualisations | Planned |
+| 5 | Learning Center, experiment history, export | Planned |
+| 6 | Full test coverage, final polish, complete screenshots | Planned |
 
 ---
 
-## Principles this project follows
+## Troubleshooting
 
-- **No fake numbers.** Every metric, chart and dashboard figure comes from a real trained model or a real saved result.
-- **No data leakage.** Preprocessing learns only from the training data and never from the test set.
-- **Reproducible.** Fixed random seeds, so the same settings give the same results.
-- **Honest charts.** A 2D picture of a model with many features is clearly labelled as a projection, not the full story.
-- **Accuracy is not everything.** Precision, recall, F1, ROC-AUC, RMSE and R² are all explained, with whether higher or lower is better.
-
----
-
-## What you will learn
-
-By playing with this project you will build an intuition for:
-
-- the difference between **supervised** and **unsupervised** learning
-- why we split data into **training and test sets**
-- what **overfitting** and **underfitting** look like
-- the **bias-variance trade-off**
-- why **feature scaling** matters for some algorithms but not others
-- how to choose the **right metric** for the problem
-
----
-
-## Roadmap
-
-- [x] **Phase 1:** project structure, app shell, Overview dashboard, experiment database
-- [ ] **Phase 2:** dataset generation, CSV upload, data validation, dataset charts
-- [ ] **Phase 3:** training and evaluation for classification and regression
-- [ ] **Phase 4:** clustering, model comparison, model visualisations
-- [ ] **Phase 5:** Learning Center, experiment history, export
-- [ ] **Phase 6:** full test coverage, final polish, complete documentation
+| Problem | Fix |
+|---|---|
+| `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once in PowerShell, then activate again. |
+| `'streamlit' is not recognized` | The virtual environment is not active. Run `.venv\Scripts\Activate.ps1` first. |
+| `py -3.12` not found | Install Python 3.12 (see Getting started), then restart VS Code. |
+| Port 8501 already in use | Close the other Streamlit window, or run `streamlit run app.py --server.port 8502`. |
+| CSV upload rejected | Check that it is a real `.csv` file (not a renamed `.xlsx`), has a header row, and is under 25 MB. |
 
 ---
 
 ## Limitations
 
-- Designed for learning and small-to-medium datasets (CSV uploads are capped at 25 MB).
-- Runs locally. There are no user accounts, and experiments are stored on your own machine.
-- Includes classic scikit-learn algorithms only. Deep learning is outside the scope of this project.
+- Designed for learning and small-to-medium datasets. CSV uploads are capped at **25 MB**.
+- Runs locally on your machine. There are no user accounts, and experiments are stored on your own computer.
+- Uses classic scikit-learn algorithms. Deep learning is outside the scope of this project.
+- Decision boundaries can only be drawn for two features at a time.
 
-## Future ideas
+## Future improvements
 
 - Cross-validation and hyperparameter search with visual results
-- Dimensionality reduction (PCA, t-SNE) for exploring high-dimensional data
+- Dimensionality reduction (PCA, t-SNE) to explore high-dimensional data
 - Feature importance and model explanation tools
+- More dataset sources, such as built-in real-world datasets
 - One-click deployment to Streamlit Community Cloud
 
 ---
 
-## Built with
+## Technology
 
-[Python](https://www.python.org/) · [Streamlit](https://streamlit.io/) · [scikit-learn](https://scikit-learn.org/) · [NumPy](https://numpy.org/) · [pandas](https://pandas.pydata.org/) · [Matplotlib](https://matplotlib.org/) · [Plotly](https://plotly.com/python/) · [Joblib](https://joblib.readthedocs.io/) · SQLite
+| Purpose | Tools |
+|---|---|
+| Application | [Python](https://www.python.org/), [Streamlit](https://streamlit.io/) |
+| Machine learning | [scikit-learn](https://scikit-learn.org/), [NumPy](https://numpy.org/), [pandas](https://pandas.pydata.org/) |
+| Visualisation | [Plotly](https://plotly.com/python/), [Matplotlib](https://matplotlib.org/) |
+| Storage and export | SQLite, [Joblib](https://joblib.readthedocs.io/) |
+| Testing | [pytest](https://docs.pytest.org/) |
+
+---
+
+## Author
+
+**Armaan Akhtar** · [GitHub](https://github.com/ArmaanAkhtar)
+
+Feedback, ideas and bug reports are welcome. Please open an [issue](https://github.com/ArmaanAkhtar/ml-playground/issues).
 
 <div align="center">
 
-**If this project helped you understand ML a little better, consider giving it a star.**
+**If this project helped you understand machine learning a little better, consider giving it a star.**
 
 </div>

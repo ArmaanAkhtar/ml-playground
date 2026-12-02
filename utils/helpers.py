@@ -82,3 +82,14 @@ def coming_in_phase(module_name: str, phase: int, description: str) -> None:
     st.title(module_name)
     st.markdown(f'<p class="mlp-subtitle">{description}</p>', unsafe_allow_html=True)
     st.info(f"This module is scheduled for Phase {phase} of development and is not available yet.")
+
+
+def render_issues(issues) -> None:
+    """Show validation findings grouped by severity: errors, then warnings, then notes."""
+    groups = [("error", st.error), ("warning", st.warning), ("info", st.info)]
+    for severity, show in groups:
+        messages = [i.message for i in issues if i.severity == severity]
+        if len(messages) == 1:
+            show(messages[0])
+        elif messages:
+            show("\n".join(f"- {m}" for m in messages))
