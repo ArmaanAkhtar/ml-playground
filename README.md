@@ -70,6 +70,14 @@ The goal is simple: by the time you leave, you should understand the **why**, no
     <td align="center"><b>Decision boundary</b>: an SVM on Moons, with misclassified test rows marked</td>
     <td align="center"><b>Model Comparison</b>: cross-validation vs test scores, best model on top</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/learning_center.png" alt="Learning Center overfitting demo"/></td>
+    <td width="50%"><img src="docs/screenshots/experiment_history.png" alt="Experiment History"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Learning Center</b>: an interactive overfitting demo with a real model</td>
+    <td align="center"><b>Experiment History</b>: saved runs with filters, details, comparison and export</td>
+  </tr>
 </table>
 
 ---
@@ -335,8 +343,8 @@ The test suite checks that:
 | 2 | Dataset Studio: generation, CSV upload, validation, dataset charts | Done |
 | 3 | Model Laboratory: classification and regression training and evaluation | Done |
 | 4 | Clustering, model comparison, model visualisations | Done |
-| 5 | Learning Center, experiment history, export | Next |
-| 6 | Full test coverage, final polish, complete screenshots | Planned |
+| 5 | Learning Center, experiment history, export | Done |
+| 6 | Full test coverage, final polish, complete screenshots | Next |
 
 ---
 

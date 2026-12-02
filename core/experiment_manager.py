@@ -118,6 +118,17 @@ class ExperimentManager:
             ).fetchall()
         return [self._row_to_record(r) for r in rows]
 
+    def list_all(self) -> list[ExperimentRecord]:
+        """Every experiment, newest first."""
+        with closing(self._connect()) as conn:
+            rows = conn.execute("SELECT * FROM experiments ORDER BY created_at DESC, id DESC").fetchall()
+        return [self._row_to_record(r) for r in rows]
+
+    def get(self, experiment_id: int) -> ExperimentRecord | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT * FROM experiments WHERE id = ?", (experiment_id,)).fetchone()
+        return self._row_to_record(row) if row else None
+
     def best_by_problem_type(self) -> dict[str, ExperimentRecord]:
         """Best experiment per problem type, ranked by that experiment's primary metric.
 

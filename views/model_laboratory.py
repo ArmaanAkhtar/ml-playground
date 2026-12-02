@@ -5,7 +5,9 @@ import pandas as pd
 import streamlit as st
 
 from core.evaluator import METRIC_INFO, PRIMARY_METRIC, overfitting_note
-from core.experiment_manager import ExperimentRecord
+from core.model_exporter import (
+    PREDICTS_NEW_DATA, experiment_report, export_model, model_filename, record_from_result,
+)
 from core.model_factory import (
     CLASSIFICATION, CLUSTERING, REGRESSION, ParamSpec, default_ui_values, get_algorithm, list_algorithms,
     ui_to_params,
@@ -285,43 +287,50 @@ def show_clustering_results(result, meta: dict) -> None:
 
 def save_section(result, meta: dict) -> None:
     st.divider()
-    st.subheader("3. Save this experiment")
+    st.subheader("3. Save and export")
     with st.form("save_experiment", border=False):
         name = st.text_input("Experiment name", value=f"{result.algorithm_name} on {meta['name']}", max_chars=100)
         save_clicked = st.form_submit_button("Save experiment")
-    if not save_clicked:
-        return
 
-    problem_type = result.problem_type
-    primary = PRIMARY_METRIC[problem_type]
-    if problem_type == CLUSTERING:
-        metrics = result.evaluation.finite_metrics()
-        hyper = {**result.params, "random_state": result.random_state}
-        details = {"rows": len(result.labels), "clusters": result.evaluation.n_clusters,
-                   "noise_points": result.evaluation.n_noise}
-    else:
-        metrics = result.test_evaluation.finite_metrics()
-        hyper = {**result.params, "test_size": result.test_size, "random_state": result.random_state}
-        details = {"train_rows": len(result.X_train), "test_rows": len(result.X_test), "stratified": result.stratified}
+    record = record_from_result(result, meta, name)
+    if save_clicked:
+        primary = record.primary_metric
+        if primary not in record.metrics:
+            st.error(f"This run has no {METRIC_INFO[primary].label} value, so it cannot be ranked or saved. "
+                     + ("Try settings that produce at least two clusters." if result.problem_type == CLUSTERING
+                        else "Try a larger test set."))
+        else:
+            try:
+                experiment_id = get_experiment_manager().save(record)
+            except Exception as exc:  # report the real reason; never claim success
+                st.error(f"The experiment was not saved: {exc}")
+            else:
+                st.success(f"Saved as experiment #{experiment_id}. It now appears on the Overview page and in "
+                           "Experiment History.")
 
-    if primary not in metrics:
-        st.error(f"This run has no {METRIC_INFO[primary].label} value, so it cannot be ranked or saved. "
-                 + ("Try settings that produce at least two clusters." if problem_type == CLUSTERING
-                    else "Try a larger test set."))
-        return
-    record = ExperimentRecord(
-        name=name, problem_type=problem_type, algorithm=result.algorithm_key, dataset_name=meta["name"],
-        metrics=metrics, primary_metric=primary, higher_is_better=METRIC_INFO[primary].higher_is_better,
-        training_duration=result.training_seconds, hyperparameters=hyper,
-        dataset_details={"source": meta["source"], "target": meta["target"], "features": meta["features"],
-                         **details, **({"settings": meta["settings"]} if meta.get("settings") else {})},
-    )
-    try:
-        experiment_id = get_experiment_manager().save(record)
-    except Exception as exc:  # report the real reason; never claim success
-        st.error(f"The experiment was not saved: {exc}")
-    else:
-        st.success(f"Saved as experiment #{experiment_id}. It now appears on the Overview page.")
+    st.markdown("**Download**")
+    d1, d2 = st.columns(2)
+    d1.download_button("Trained model (.joblib)", data=export_model(result, meta),
+                       file_name=model_filename(result), mime="application/octet-stream",
+                       help="The full fitted pipeline: missing-value filling, scaling, encoding and the model.")
+    d2.download_button("Experiment report (.md)", data=experiment_report(record).encode("utf-8"),
+                       file_name=f"report_{result.algorithm_key}.md", mime="text/markdown")
+    with st.expander("How to use the downloaded model in Python"):
+        if result.problem_type == CLUSTERING and result.algorithm_key not in PREDICTS_NEW_DATA:
+            st.caption(f"{result.algorithm_name} cannot assign new points to clusters, so the file is for "
+                       "inspection only. K-Means models can label new data.")
+        features = list(result.X.columns) if result.problem_type == CLUSTERING else list(result.X_train.columns)
+        st.code(
+            "import joblib\nimport pandas as pd\n\n"
+            f'bundle = joblib.load("{model_filename(result)}")\n'
+            'model = bundle["pipeline"]          # preprocessing + model in one object\n\n'
+            f"new_data = pd.read_csv(\"new_rows.csv\")  # needs the columns: {', '.join(features[:6])}"
+            f"{', ...' if len(features) > 6 else ''}\n"
+            'predictions = model.predict(new_data[bundle["features"]])\n',
+            language="python",
+        )
+        st.caption("Raw values go in; the saved pipeline fills gaps, scales and encodes them exactly as during "
+                   "training. Only load .joblib files you created or trust, because loading one can run code.")
 
 
 # ---------------------------------------------------------------------------

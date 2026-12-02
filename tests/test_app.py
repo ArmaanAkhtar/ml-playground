@@ -190,3 +190,72 @@ def test_model_comparison_clustering():
     assert not at.exception, at.exception
     assert any("Best by Silhouette score" in s.value for s in at.success) or any(
         "No single winner" in i.value for i in at.info)
+
+
+def _train_and_save(at, name=None):
+    at.switch_page("views/model_laboratory.py").run()
+    next(b for b in at.button if b.label == "Train model").click().run()
+    if name:
+        at.text_input[0].set_value(name)
+    next(b for b in at.button if b.label == "Save experiment").click().run()
+    assert not at.exception, at.exception
+
+
+def test_lab_offers_model_and_report_downloads():
+    at = run_app()
+    _load_generated_dataset(at)
+    at.switch_page("views/model_laboratory.py").run()
+    next(b for b in at.button if b.label == "Train model").click().run()
+    assert not at.exception, at.exception
+    labels = [d.label for d in at.get("download_button")]
+    assert "Trained model (.joblib)" in labels and "Experiment report (.md)" in labels
+
+
+def test_history_empty_state():
+    at = run_app()
+    at.switch_page("views/experiment_history.py").run()
+    assert not at.exception
+    assert any("No experiments saved yet" in i.value for i in at.info)
+
+
+def test_history_lists_compares_and_deletes(isolated_db):
+    at = run_app()
+    _load_generated_dataset(at)
+    _train_and_save(at, "first run")
+    at.switch_page("views/model_laboratory.py").run()
+    at.selectbox[0].select("knn_classifier").run()
+    _train_and_save(at, "second run")
+    assert ExperimentManager(isolated_db).count() == 2
+
+    at.switch_page("views/experiment_history.py").run()
+    assert not at.exception, at.exception
+    assert len(at.dataframe[0].value) == 2  # experiments table
+    assert "Download report (.md)" in [d.label for d in at.get("download_button")]
+
+    ids = [r.id for r in ExperimentManager(isolated_db).list_all()]
+    at.multiselect(key="compare_ids").set_value(ids).run()
+    assert not at.exception, at.exception
+    assert len(at.get("plotly_chart")) >= 1
+
+    delete_button = next(b for b in at.button if b.label == "Delete selected")
+    assert delete_button.disabled
+    at.multiselect(key="delete_ids").set_value([ids[0]]).run()
+    at.checkbox(key="delete_confirm").check().run()
+    next(b for b in at.button if b.label == "Delete selected").click().run()
+    assert not at.exception, at.exception
+    assert ExperimentManager(isolated_db).count() == 1
+    assert any("Deleted 1 experiment" in s.value for s in at.success)
+
+
+def test_learning_center_every_topic_and_algorithm():
+    at = run_app()
+    at.switch_page("views/learning_center.py").run()
+    assert not at.exception, at.exception
+    for option in at.selectbox(key="lc_topic").options:
+        at.selectbox(key="lc_topic").select(option).run()
+        assert not at.exception, (option, at.exception)
+    for problem_type in ("classification", "regression", "clustering"):
+        at.radio(key="lc_type").set_value(problem_type).run()
+        for option in at.selectbox(key=f"lc_algo_{problem_type}").options:
+            at.selectbox(key=f"lc_algo_{problem_type}").select(option).run()
+            assert not at.exception, (option, at.exception)
